@@ -1,0 +1,47 @@
+@nsobid-E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348
+
+// The Legend of Zelda: Ocarina of Time (Switch 2, Title ID: 0400486024DEC000)
+// Version: 1.1.1 (v131072, NSO Build ID: E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348)
+//
+// Remove Target Triangles Mod (ExeFS-only, all target types, passive & active)
+//
+// Removes both the 3D VFX lock-on triangles (active ZL lock-on & passive
+// pre-lock-on indicator) and the 2D UIAttentionLockOnScreen indicator for all
+// target types (enemies, NPCs, signposts, objects), while leaving Navi and all
+// ZL gameplay mechanics (camera lock-on, strafing, combat, prompts) untouched.
+//
+// 1. AttentionSystem 3D VFX active lock-on cursor (VMA 0x80230c50, main+0x00210c50):
+//    - Normally checks IsDispLockOnCursorFromBottom and emits SystemEffect
+//      "Cursor_LockOn" (0x09) or "Cursor_LockOn_FromTheBottom" (0x0a) via
+//      sub_804e3b00 at 0x80230d10.
+//    - Branching from 0x80230c50 -> 0x80230d24 skips the VFX emit while leaving
+//      the handle at -1 (invalid) and still running 0x80230d24..0x80230eb4 so
+//      target cursor position ([x19, #0xbf4..0xc08]) stays updated for Navi and
+//      QueryAttentionSystemLockOnCursorInfo.
+//
+// 2. AttentionSystem 3D VFX passive pre-lock-on cursor (VMA 0x802310c4, main+0x002110c4):
+//    - Normally branches on non-null next target (`cbnz x8, 0x80231a48`) to emit
+//      and update SystemEffect "Cursor_NextLockOnTarget" (0x0b).
+//    - NOPing 0x802310c4 skips emitting the passive cursor while keeping the
+//      actor refcount cleanup at 0x802310c8..0x802310f4 intact.
+//
+// 3. UIAttentionLockOnScreen 2D reticle pane (VMA 0x833f4760, main+0x033d4760):
+//    - Inside sub_833f45c0 (called on both onOpen and every frame in onUpdate),
+//      projects target position to screen space and toggles visibility of
+//      N_PosRoot_00 ([x19, #0x310]).
+//    - Replacing `tbz w8, #0x0, 0x833f4784` with `b 0x833f4784` forces
+//      N_PosRoot_00 onto its native off-screen hide path (setVisible(false)).
+
+@flag print_values
+@flag offset_shift 0x100
+
+@enabled
+// Skip 3D active ZL lock-on VFX emit (0x80230c50: ldr x0, [x20, #0x8a8] -> b 0x80230d24)
+00210C50 35000014
+
+// Skip 3D passive pre-lock-on VFX emit (0x802310c4: cbnz x8, 0x80231a48 -> nop)
+002110C4 1F2003D5
+
+// Force 2D UIAttentionLockOnScreen N_PosRoot_00 hidden (0x833f4760: tbz w8, #0, 0x833f4784 -> b 0x833f4784)
+033D4760 09000014
+@stop
